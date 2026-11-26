@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/StuCM/pit-crew/main/schema/crew.config.schema.json",
+  "project": "claude-memory-graph",
+  "graphProject": "claude-memory-graph",
+  "baseBranch": "ceist-redesign",
+  "verify": "uv run pytest -q -p no:cacheprovider --deselect tests/test_search.py::test_search_finds_a_paraphrase_by_meaning",
+  "quickVerify": "uv run pytest -q -p no:cacheprovider --deselect tests/test_search.py::test_search_finds_a_paraphrase_by_meaning",
+  "prepare": [
+    "uv sync --locked -q"
+  ],
+  "scopes": {
+    "fromDir": [
+      "claude_memory_graph"
+    ],
+    "extra": [
+      "docs",
+      "ci",
+      "deps",
+      "crew"
+    ]
+  },
+  "commit": {
+    "types": [
+      "feat",
+      "fix",
+      "docs",
+      "refactor",
+      "perf",
+      "test",
+      "build",
+      "chore",
+      "revert",
+      "ceist",
+      "bench",
+      "gate",
+      "crew"
+    ],
+    "subjectMax": 72,
+    "bodyMaxLines": 4,
+    "requireScope": false,
+    "banned": [
+      "Co-Authored-By:",
+      "Generated with [Claude Code]",
+      "Claude-Session:"
+    ]
+  },
+  "comments": {
+    "warnAddedRatio": 0.25
+  },
+  "preCommit": [],
+  "environments": {
+    "laptop": {
+      "proves": [
+        "everything the test suites cover, incl. R\u00f3s Madair end-to-end on a local snapshot"
+      ],
+      "command": "uv run pytest -q -p no:cacheprovider --deselect tests/test_search.py::test_search_finds_a_paraphrase_by_meaning"
+    }
+  },
+  "deploy": null,
+  "plansDir": ".claude/plans"
+}

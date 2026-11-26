@@ -1,6 +1,6 @@
 """memory_ask: plain-English questions over the memory graph, no LLM.
 
-The question is understood by ceist (packages/ceist): grounded against this
+The question is understood by ceist (github.com/StuCM/ceist): grounded against this
 graph's own vocabulary — relation verb forms and domain/range from the schema
 graph (store.relation_lexicon), node names from the gate's corpus (the same
 matcher as memory_search), model nouns from the ontology, a few status words
@@ -10,24 +10,36 @@ tries the plan and its relaxations, falling back to a neighbourhood recall or
 search when nothing composes. The floor is exactly memory_search: the planner
 never guesses.
 
-The same planner answers over Arches data through ceist.arches (Rós Madair,
+The same planner answers over Arches data through ceist.vocab.arches (Rós Madair,
 Arches Search). See docs/QUERY-PLANNING.md.
 """
 
 import os
 import re
 
-from ceist import (Contains, DateField, DateRange, Entity, EntityRef, HasValue, LinkTo, Mention,
-                   Not, Plan, Relation, Value, interpret, narrate)
-from ceist import ground as _ceist_ground
+from ceist import (
+    Contains,
+    DateField,
+    DateRange,
+    Entity,
+    EntityRef,
+    HasValue,
+    LinkTo,
+    Mention,
+    Not,
+    Plan,
+    Relation,
+    Value,
+    interpret,
+    narrate,
+)
 
 from .gate.recall import _corpus, _idf, _score
 from .namespaces import GRAPH_CONCEPTS, GRAPH_LINKS
 from .ontology import CONCEPT_TYPES, RESOURCE_MODELS
 from .store import MemoryStore
 
-# ponytail: hardcoded thresholds; promote to gate config when the coverage
-# experiment yields real numbers to tune against.
+# below this a refusal is logged as low-coverage rather than uncovered
 COVERAGE_MIN = 0.6
 RECENT_LIMIT = 5
 ROW_LIMIT = 25
@@ -78,6 +90,13 @@ def _model_nouns() -> dict[str, str]:
 
 class MemoryVocabulary:
     """ceist.Vocabulary over a MemoryStore."""
+
+    # "Stuart" names Person 'Stuart Marshall': memories are asked about by first names
+    # and short forms nobody records as aliases
+    partial_names = True
+    # memory_ask answers a word it can't place as a text filter, or lists the type,
+    # and says so in its reply (handle's "ignored ..." and "couldn't place ..." lines)
+    free_text = True
 
     def __init__(self, store: MemoryStore, cached: bool = False):
         self.store = store
@@ -140,6 +159,7 @@ def entity_index(store: MemoryStore) -> tuple[list[dict], dict]:
     read-only from disk (the gate), never the MCP server's live one. Fail
     open: any cache problem means a normal rebuild."""
     import pickle
+
     from .hookcore import state_home
 
     nq = store._data_path
@@ -177,17 +197,12 @@ def _with_aliases(doc: dict) -> dict:
     heritage platform?" must find the project aliased that way. Alias words
     count as name terms, so they can identify the record a question is about
     (the planner only lets a name pick a record, never a passing mention)."""
-    from ceist.text import terms
+    from ceist.lang.text import terms
     alias_terms = {w for key, value in doc.get("parts", ())
                    if key == "aliases" for a in str(value).split(",") for w in terms(a)}
     if not alias_terms:
         return doc
     return dict(doc, name_terms=set(doc["name_terms"]) | alias_terms)
-
-
-def ground(store: MemoryStore, text: str):
-    """The grounding alone (what each word was taken to mean)."""
-    return _ceist_ground(MemoryVocabulary(store), text)
 
 
 # ── plan → SPARQL ────────────────────────────────────────────────────────
@@ -364,12 +379,13 @@ _matcher = None
 
 
 def matcher():
-    """The matching chain for leftover words (ceist.matching): exact, then
+    """The matching chain for leftover words (ceist.matching.matching): exact, then
     meaning (the gate's WordLlama encoder, when installed). Unsure → "did you
     mean", which memory_ask hands back to its caller — Claude chooses."""
     global _matcher
     if _matcher is None:
         from ceist import config
+
         from .gate import semantic
         from .gate.runtime import config as gate_config
         cfg = config.load(None)
@@ -418,8 +434,7 @@ def answer(store: MemoryStore, question: str, max_rows: int = 8,
     understood ALL of it. No stray text filter, no "did you mean", no loose
     "linked somehow", no loosened retry, and at least one row: silence is
     better than a confident wrong answer injected as memory."""
-    meaning = interpret(MemoryVocabulary(store, cached=True), question, coverage,
-                        matcher=matcher())
+    meaning = interpret(MemoryVocabulary(store, cached=True), question, matcher=matcher())
     g = meaning.grounding
     if (meaning.statement or meaning.refused or meaning.direct is not None
             or meaning.plan is None or g.suggestions or g.loose or g.contains
@@ -435,7 +450,7 @@ def answer(store: MemoryStore, question: str, max_rows: int = 8,
 
 
 def handle(store: MemoryStore, text: str, explain: bool = False) -> str:
-    meaning = interpret(MemoryVocabulary(store), text, COVERAGE_MIN, matcher=matcher())
+    meaning = interpret(MemoryVocabulary(store), text, matcher=matcher())
     if meaning.statement:
         _log(text, None, "statement")
         return ("Statement-shaped — the ambient gate handles working prose. "
@@ -452,7 +467,8 @@ def handle(store: MemoryStore, text: str, explain: bool = False) -> str:
     prefix += _did_you_mean(g)
     if meaning.refused:
         outcome = ("refused" if g.refuse else
-                   "low-coverage" if g.coverage < COVERAGE_MIN else "no-subject")
+                   "low-coverage" if g.coverage < COVERAGE_MIN else
+                   "uncovered" if g.uncovered else "no-subject")
         _log(text, g, outcome)
         return prefix + _fallback(store, text, g, meaning.refused)
 
@@ -540,7 +556,7 @@ def asks_report() -> str:
                           f"→ memory_amend_relation (LLM-added) or edit base.ttl")
 
     gaps = Counter(t for e in entries
-                   if e.get("outcome") in ("low-coverage", "no-subject",
+                   if e.get("outcome") in ("low-coverage", "uncovered", "no-subject",
                                            "dropped-contains")
                    for t in e.get("uncovered", []))
     # a CONTAINS word in a dry ask is the failure's likeliest cause — it was

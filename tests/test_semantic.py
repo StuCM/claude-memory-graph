@@ -4,7 +4,6 @@ only add — off, missing or broken, the gate is exactly the lexical gate."""
 import json
 
 import pytest
-
 from test_retrieval_benchmark import _inject, graph  # noqa: F401  (fixture)
 
 from claude_memory_graph.gate import runtime, semantic
@@ -91,7 +90,7 @@ def test_entities_are_never_matched_by_meaning(graph):
 
 @needs_model
 def test_word_ids_are_cached_for_the_next_process(graph, monkeypatch):
-    from ceist import vectors
+    from ceist.matching import vectors
     monkeypatch.setattr(vectors, "_shared", {})       # a fresh process, this state home
     _inject(*PARAPHRASE)
     cache = next((state_home() / "embeddings").glob("word-ids.json"))

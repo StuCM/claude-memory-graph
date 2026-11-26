@@ -7,7 +7,7 @@ that compares meanings.
 
 The model is WordLlama (MIT): static token embeddings, 256 dimensions,
 averaged per text (texts are split into words first). The encoder is
-ceist.vectors, shared with the question planner.
+ceist.matching.vectors, shared with the question planner.
 Unlike a transformer it needs no torch and no GPU, and
 a text encodes in under a millisecond. Its weights ship inside the PyPI
 package, so nothing is downloaded at runtime. They are converted once to a
@@ -27,10 +27,10 @@ the gate is lexical-only, as before.
 import logging
 import re
 
-# the encoder itself lives in ceist (packages/ceist/src/ceist/vectors.py),
+# the encoder itself lives in ceist (ceist.matching.vectors, github.com/StuCM/ceist),
 # shared with the question planner; the memory graph keeps its cache in the
 # state home
-from ceist.vectors import Encoder, available  # noqa: F401
+from ceist.matching.vectors import Encoder, available  # noqa: F401
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ _FIELD_CHARS = 300        # a long rationale is embedded by its opening
 
 
 def encoder() -> Encoder:
-    from ceist.vectors import encoder as _shared
+    from ceist.matching.vectors import encoder as _shared
     from claude_memory_graph.hookcore import state_home
     return _shared(state_home() / "embeddings")
 
@@ -87,7 +87,7 @@ def views(prompt: str) -> list[str]:
     missed. Scoring each sentence too, and keeping a field's best, recovers it
     (0.60) without making unrelated long prompts fire. Same segmentation as
     the word gate (recall.query_views)."""
-    from ceist.text import terms_pos
+    from ceist.lang.text import terms_pos
     out = [prompt]
     if len(terms_pos(prompt)) >= _SEGMENT_MIN_TERMS:
         out += [s.strip() for s in _SEGMENT_RE.split(prompt) if len(terms_pos(s)) >= 2]
