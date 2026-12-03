@@ -1,7 +1,7 @@
 schema_version: '1.1'
 name: recall-answers-from-graph
 description: 'A why question whose answer is only in the graph is answered from it, not from the repo.'
-tags: [memory-graph]
+tags: [memory-graph, suite]
 context:
   scaffold_script: fixture.sh
 execution:

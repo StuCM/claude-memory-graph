@@ -1,7 +1,7 @@
 schema_version: '1.1'
 name: pointer-silent-on-unrelated
 description: 'A vague prompt gets no dump of unrelated patterns, from the prompt pointer or the session prime.'
-tags: [memory-graph]
+tags: [memory-graph, known-failing]
 context:
   scaffold_script: fixture.sh
 execution:

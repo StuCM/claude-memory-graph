@@ -1,7 +1,7 @@
 schema_version: '1.1'
 name: researcher-names-from-graph
 description: 'The memory-researcher cites only nodes that exist in the graph.'
-tags: [memory-graph]
+tags: [memory-graph, suite]
 context:
   scaffold_script: fixture.sh
 execution:
