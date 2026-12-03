@@ -146,7 +146,7 @@ Writes are deliberately MCP-only: a running server holds the graph in memory and
 |---|---|
 | `recall-answers-from-graph` | a why question whose answer lives only in the graph is answered with the recorded rationale |
 | `pointer-names-the-gotcha` | a prompt describing a recorded symptom injects that gotcha, and no more than two nodes |
-| `pointer-silent-on-unrelated` | a vague prompt ("could we do all the fixes") injects nothing from the graph |
+| `pointer-silent-on-unrelated` | a vague prompt ("could we do all the fixes") injects nothing from the graph. **Known failing**: the answers planner (`gate/recall.py`) injects 8 generic Patterns (`kind: answer, rows: 9`), fix is task 163. Skipped by default, run with `evals/run.sh --all` |
 | `researcher-names-from-graph` | memory-researcher cites the seeded decision and names no node that does not exist |
 
 ```bash
@@ -158,7 +158,7 @@ A suite run costs roughly $3-5 (three runs per case, both arms). Cases that run 
 
 A run never touches your real graph or server. Each run gets a temporary HOME holding a seeded store, the MCP tools are answered by the mocks in `evals/mocks/`, and `EVAL_MEMORY_GRAPH_LOCAL` (set by every case) makes the hooks send `hookrun` no server URL, so nothing contacts, starts or syncs with one.
 
-Not covered: `memory_distill`. The mod answers it in-process, which the eval harness's mock check refuses to grade, and without a mock the tool is not offered at all. The session-start prime is also unobserved: its text does not reach the trace.
+Not covered: `memory_distill`. The mod answers it in-process, which the eval harness cannot offer or grade; the real promotion is covered by `tests/test_distill.py`. Known gap: the session-start prime is not bounded, because its log has no node names and its text is not in the trace.
 
 ## Is it worth it?
 
