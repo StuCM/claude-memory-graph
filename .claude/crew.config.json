@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/StuCM/pit-crew/main/schema/crew.config.schema.json",
   "project": "claude-memory-graph",
   "graphProject": "claude-memory-graph",
-  "baseBranch": "ceist-redesign",
+  "baseBranch": "main",
   "verify": "uv run pytest -q -p no:cacheprovider --deselect tests/test_search.py::test_search_finds_a_paraphrase_by_meaning",
   "quickVerify": "uv run pytest -q -p no:cacheprovider --deselect tests/test_search.py::test_search_finds_a_paraphrase_by_meaning",
   "prepare": [
