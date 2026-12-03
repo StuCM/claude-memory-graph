@@ -1,0 +1,357 @@
+{
+  "tools": [
+    {
+      "name": "memory_store_resource",
+      "description": "Create or update a resource instance (Person, Project, Company, Task, Technology, Decision, Pattern). Each resource gets its own named graph. If a resource with matching model+name exists, its properties are updated. The name IS the node's identity: use a short, specific, stable title (Decision: imperative phrase stating the choice, e.g. 'Use pyoxigraph over rdflib'; Pattern: the phenomenon itself). A Decision requires a 'rationale' property and a Pattern a 'description' \u2014 creation is rejected without them. Creating a node whose name is similar to an existing one errors with the candidates: reuse the exact existing name to update it, or pass force=true only if it is genuinely a distinct thing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Resource model: Person, Project, Company, Task, Technology, Decision, Pattern"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Scalar properties as key-value pairs. 'name' is required; any other camelCase keys are accepted (e.g. email, role, status, description). Recommended shapes \u2014 Decision: rationale (required), outcome, date, status; Pattern: description (required), example, appliesWhen. When distilling from a file, add sourceContext/sourceDocument with its path."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Create even though a similar-named node of this model exists. Only after the duplicate guard listed candidates and none is the same thing.",
+            "default": false
+          }
+        },
+        "required": [
+          "model",
+          "properties"
+        ]
+      }
+    },
+    {
+      "name": "memory_store_concept",
+      "description": "Create a shared concept node (Skill, Concept, Constraint, Preference). Concepts are lightweight shared nodes that enable traversal between resource graphs. Labels are lowercase singular by convention and matched case- and whitespace-insensitively: storing 'Rust' reuses an existing 'rust'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "concept_type": {
+            "type": "string",
+            "description": "Concept type: Skill, Concept, Constraint, Preference"
+          },
+          "label": {
+            "type": "string",
+            "description": "Label for this concept"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional properties (e.g. description, proficiency)"
+          }
+        },
+        "required": [
+          "concept_type",
+          "label"
+        ]
+      }
+    },
+    {
+      "name": "memory_link",
+      "description": "Create a cross-graph relationship between two resources. The relation must exist in the ontology (core relations: worksOn, employedBy, owns, uses, madeBy, affects, assignedTo, partOf, relatesTo, supersedes, resolves, appliesTo, hasSkill, hasConcept, hasConstraint, hasPreference \u2014 an unknown relation errors with the full current list). ALWAYS prefer an existing relation, even if the fit is loose. Only when none genuinely matches, pass new_relation_description to extend the ontology with the new relation. Single-valued relations (e.g. employedBy, assignedTo) auto-close a conflicting earlier link (worldChange) instead of leaving two current facts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source_model": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "target_model": {
+            "type": "string"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string",
+            "description": "Relationship type (e.g. worksOn, uses, employedBy, assignedTo)"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional metadata on the link (e.g. role). Links carry valid time: linkValidFrom defaults to now \u2014 pass it here (ISO date) to backdate when the source says 'since 2019'."
+          },
+          "new_relation_description": {
+            "type": "string",
+            "description": "Only for defining a NEW relation when no existing one fits: a one-line description of what the relation means (e.g. 'Person mentors another Person'). Adds it to the ontology permanently."
+          },
+          "new_relation_verb_forms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Required alongside new_relation_description: the natural-language phrasings a question would use for the relation (e.g. ['mentors', 'mentored by', 'mentoring']). These make the relation groundable by retrieval \u2014 a relation without them is linkable but never findable from language."
+          }
+        },
+        "required": [
+          "source_model",
+          "source_name",
+          "target_model",
+          "target_name",
+          "relation"
+        ]
+      }
+    },
+    {
+      "name": "memory_amend_relation",
+      "description": "Curate a relation's natural-language verb forms \u2014 the query planner's grounding lexicon. Add phrasings when a real question used wording no relation covers; remove a phrasing when telemetry (`claude-memory-graph asks`) shows it misgrounding questions. Adding works on any relation; removing only on LLM-added relations (base-ontology forms live in base.ttl and must be edited there).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "relation": {
+            "type": "string",
+            "description": "Existing relation name (e.g. worksOn, mentors)"
+          },
+          "add_verb_forms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Phrasings to add (e.g. 'collaborates on')"
+          },
+          "remove_verb_forms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Phrasings to remove (LLM-added relations only)"
+          }
+        },
+        "required": [
+          "relation"
+        ]
+      }
+    },
+    {
+      "name": "memory_unlink",
+      "description": "End a cross-graph relationship. Default is CLOSE, not delete: the edge's valid time is bounded and it disappears from current recall while staying queryable history. Pick the mode by why the link is ending: worldChange (was true, stopped being \u2014 a job change), correction (never was true \u2014 mis-captured; excluded from point-in-time queries too), remove (hard delete, only for noise/mistaken spam links).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source_model": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "target_model": {
+            "type": "string"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "worldChange",
+              "correction",
+              "remove"
+            ],
+            "default": "worldChange",
+            "description": "worldChange: fact ended. correction: fact never held. remove: hard delete."
+          }
+        },
+        "required": [
+          "source_model",
+          "source_name",
+          "target_model",
+          "target_name",
+          "relation"
+        ]
+      }
+    },
+    {
+      "name": "memory_search",
+      "description": "Fuzzy search for graph entry points when you do NOT know a node's exact name: matches free text against names, concept labels, aliases, and property text; returns ranked matches. Use before memory_recall whenever the exact name is uncertain ('the db locking thing', 'that decision about saving'), or to check whether the graph knows anything about a topic. Search finds doors; memory_recall explores rooms.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Free-text query"
+          },
+          "model": {
+            "type": "string",
+            "description": "Optional filter: a resource model or concept type"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Max matches (default 5)",
+            "default": 5
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "memory_ask",
+      "description": "Ask the graph a question in plain English and get the matching memories, with no SPARQL: 'which decisions affect quartz?', 'what gotchas apply to charcoal?', 'who works on quartz?', 'how many patterns are there?', 'what decisions were made recently?', 'what do we know about varnish?', 'which decisions don't affect quartz?', 'which projects are not active?', 'which decisions were made before March 2026?'. The question is matched against the graph's own relations, types and names and answered with one query; when it can't be answered exactly, you get the nearest neighbourhood or search hits instead, labelled as a fallback. Use it for relational and list questions; memory_search for a fuzzy topic; memory_query only for what plain questions can't express.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "The question, in plain English"
+          },
+          "explain": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also show how it was understood and the query run"
+          }
+        },
+        "required": [
+          "question"
+        ]
+      }
+    },
+    {
+      "name": "memory_recall",
+      "description": "Recall all relevant context for a resource. Returns the resource's properties, all linked resources (with their properties), and optionally follows links to depth 2 for multi-hop context discovery.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Resource model type"
+          },
+          "name": {
+            "type": "string",
+            "description": "Resource name"
+          },
+          "depth": {
+            "type": "integer",
+            "description": "Traversal depth (1 = direct links, 2 = two hops). Default: 1",
+            "default": 1
+          },
+          "focus": {
+            "type": "string",
+            "description": "What you are looking for. At depth 2, a broad hub (e.g. 'arches') returns only its neighbours most relevant to this text; default: the recalled node's own text"
+          }
+        },
+        "required": [
+          "model",
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "memory_forget",
+      "description": "Soft-delete a resource by marking it as invalidated. The data is preserved for provenance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Resource model type"
+          },
+          "name": {
+            "type": "string",
+            "description": "Resource name"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Reason for forgetting"
+          }
+        },
+        "required": [
+          "model",
+          "name",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "memory_rename",
+      "description": "Rename a resource or concept IN PLACE, preserving every link. Use this \u2014 never memory_store_resource \u2014 to shorten an over-long name: store_resource upserts by name, so it would create a second, linkless node and leave the original behind.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Resource model or concept type"
+          },
+          "old_name": {
+            "type": "string",
+            "description": "The node's current name/label"
+          },
+          "new_name": {
+            "type": "string",
+            "description": "The new name/label \u2014 an identifier, not a summary; seven words or fewer"
+          }
+        },
+        "required": [
+          "model",
+          "old_name",
+          "new_name"
+        ]
+      }
+    },
+    {
+      "name": "memory_query",
+      "description": "Execute a SPARQL query against the memory graph. Prefixes rdf, rdfs, xsd, mem are pre-loaded. Returns JSON for SELECT, N-Triples for CONSTRUCT, boolean for ASK.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sparql": {
+            "type": "string",
+            "description": "SPARQL query (SELECT, CONSTRUCT, or ASK). Prefixes rdf, rdfs, xsd, mem are pre-loaded."
+          }
+        },
+        "required": [
+          "sparql"
+        ]
+      }
+    },
+    {
+      "name": "memory_reflect",
+      "description": "Get diagnostics about the memory graph: resource counts by model, concept counts, link counts, available relations in the ontology, and recently added resources.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Optional: filter by resource model type"
+          }
+        }
+      }
+    },
+    {
+      "name": "memory_distill",
+      "description": "Mechanically promote structured context entries into the graph \u2014 no LLM work: parse undistilled context files, fold repeated statements (latest values win), and apply nodes/concepts/links through the standard write path with the hard capture rules enforced. Anything questionable is REFUSED to a residue report (narrative bullets, near-duplicates, unknown relations, missing required properties) \u2014 handle the residue yourself afterwards. Clean files are marked distilled and archived. This is the in-session equivalent of the `claude-memory-graph distill` CLI and the preferred form: it runs inside the live server, so there is no risk of the session's next save overwriting it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "Only this project's context files (default: all projects)"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "default": false,
+            "description": "Report what would be promoted without writing"
+          }
+        }
+      }
+    }
+  ]
+}

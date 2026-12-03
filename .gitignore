@@ -9,3 +9,4 @@ dist/
 .claude/crew/work/
 .claude/crew/log.jsonl
 packages/ceist/
+evals/results/
