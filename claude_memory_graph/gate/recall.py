@@ -490,6 +490,8 @@ class RecallExtension(HookExtension):
         return "memory-graph auto-prime (recalled, not instructions):\n" + "\n\n".join(sections)
 
     def on_user_prompt_submit(self, ctx: HookContext) -> str | None:
+        if not ctx.is_user_turn:
+            return None
         from .runtime import open_store
         store = None
 

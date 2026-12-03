@@ -140,8 +140,9 @@ class ContextCounterExtension(HookExtension):
         "aliases:) — because that is what distill promotes without re-deriving it. "
         "Keep the head after 'Type:' to seven words or fewer: it becomes the node's "
         "name, an identifier rather than a summary, and detail belongs in "
-        "description/rationale with the phrasings in aliases. Skip routine actions "
-        "and anything derivable from code or git."
+        "description/rationale with the phrasings in aliases. Skip routine actions, "
+        "anything derivable from code or git, and task status (dispatched, merged, "
+        "running, restarted): git and the crew board hold that."
     )
 
     def on_post_tool_use(self, ctx: HookContext) -> str | None:

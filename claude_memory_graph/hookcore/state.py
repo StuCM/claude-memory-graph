@@ -21,7 +21,7 @@ import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .text import terms, user_text
+from .text import is_slash_only, terms, user_text
 
 STATE_HOME_ENV = "MEMORY_GRAPH_STATE"
 # Kept so existing setups and tests that set it keep working.
@@ -99,6 +99,44 @@ def _transcript_usage(path_str: str) -> dict | None:
     return None
 
 
+def turn_origin(path_str: str) -> str | None:
+    """origin.kind of the latest transcript entry that carries one ('human'
+    for typed prompts, 'peer' for side-session messages); None when none does
+    (CLI, older Claude Code). Claude Code writes it before UserPromptSubmit fires."""
+    if not path_str:
+        return None
+    try:
+        with open(path_str, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - 65536))
+            tail = f.read().decode("utf-8", errors="ignore")
+    except OSError:
+        return None
+    for line in reversed(tail.splitlines()):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        origin = entry.get("origin") if isinstance(entry, dict) else None
+        if isinstance(origin, dict) and origin.get("kind"):
+            return origin["kind"]
+    return None
+
+
+def is_user_turn(payload: dict) -> bool:
+    """True when the prompt is something the user typed: not a bare slash
+    command, and 'human' by the transcript's origin marker — or, with no
+    marker, not starting with '<' (app and side-session notices do)."""
+    text = user_text(payload.get("prompt", "") or "").strip()
+    if is_slash_only(text):
+        return False
+    origin = turn_origin(payload.get("transcript_path", "") or "")
+    if origin:
+        return origin == "human"
+    return not text.startswith("<")
+
+
 def advance_core(core: dict, event: str, payload: dict) -> dict:
     """Advance the session's core state for one hook event, in place, and
     return it. The mod holds `core` between calls; this is the one place it
@@ -106,8 +144,8 @@ def advance_core(core: dict, event: str, payload: dict) -> dict:
 
     - project: git-root identity (project_of), refreshed every event
     - prompt_count / significant_prompt_count: a prompt is significant when
-      real terms survive stopwording — bare "thanks"/"ok" don't advance the
-      cadence the nudges key off
+      real terms survive stopwording and it is a user turn (is_user_turn) —
+      bare "thanks"/"ok" and notices do not advance the cadence the nudges key off
     - context_tokens / last_output_tokens: read from the transcript's tail
       (derive, don't duplicate); absent or garbled leaves the last value
     """
@@ -122,7 +160,7 @@ def advance_core(core: dict, event: str, payload: dict) -> dict:
     core["events"][event] = core["events"].get(event, 0) + 1
     if event == "UserPromptSubmit":
         core["prompt_count"] += 1
-        if terms(user_text(payload.get("prompt", "") or "")):
+        if terms(user_text(payload.get("prompt", "") or "")) and is_user_turn(payload):
             core["significant_prompt_count"] += 1
         core["last_prompt_at"] = _now()
     usage = _transcript_usage(payload.get("transcript_path", "") or "")

@@ -59,6 +59,11 @@ class HookContext:
         return bool(self.payload.get("stop_hook_active"))
 
     @cached_property
+    def is_user_turn(self) -> bool:
+        from .state import is_user_turn
+        return is_user_turn(self.payload)
+
+    @cached_property
     def terms_pos(self) -> list[tuple[int, str]]:
         """[(position, word)] for the prompt — tokenized LAZILY on first
         access: an extension that never touches it costs nothing; extensions
