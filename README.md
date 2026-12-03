@@ -138,6 +138,28 @@ best. A hop with five or fewer is followed whole, because a lone generic edge is
 
 Writes are deliberately MCP-only: a running server holds the graph in memory and saves after each mutation, so terminal writes would be overwritten by the next in-session save.
 
+## Plugin evals
+
+`evals/` holds cases for `claude plugin eval`. Each builds a tiny `mini-ledger` repository and a seeded throwaway graph, then checks one behaviour that could regress unnoticed. The report scores each case with the plugin against a no-plugin baseline.
+
+| case | checks |
+|---|---|
+| `recall-answers-from-graph` | a why question whose answer lives only in the graph is answered with the recorded rationale |
+| `pointer-names-the-gotcha` | a prompt describing a recorded symptom injects that gotcha, and no more than two nodes |
+| `pointer-silent-on-unrelated` | a vague prompt ("could we do all the fixes") injects nothing from the graph. **Known failing**: the answers planner (`gate/recall.py`) injects 8 generic Patterns (`kind: answer, rows: 9`), fix is task 163. Skipped by default, run with `evals/run.sh --all` |
+| `researcher-names-from-graph` | memory-researcher cites the seeded decision and names no node that does not exist |
+
+```bash
+UV_LINK_MODE=copy uv sync   # the runner refuses a plugin tree with hard-linked files
+evals/run.sh
+```
+
+A suite run costs roughly $3-5 (three runs per case, both arms). Cases that run `git` need Claude Code's sandbox (`bubblewrap` and `socat` on Linux).
+
+A run never touches your real graph or server. Each run gets a temporary HOME holding a seeded store, the MCP tools are answered by the mocks in `evals/mocks/`, and `EVAL_MEMORY_GRAPH_LOCAL` (set by every case) makes the hooks send `hookrun` no server URL, so nothing contacts, starts or syncs with one.
+
+Not covered: `memory_distill`. The mod answers it in-process, which the eval harness cannot offer or grade; the real promotion is covered by `tests/test_distill.py`. Known gap: the session-start prime is not bounded, because its log has no node names and its text is not in the trace.
+
 ## Is it worth it?
 
 Claude Code has its own memory (`CLAUDE.md`, and per-repo auto memory). To see whether

@@ -1,0 +1,6 @@
+- Decision 'Amounts stored as integer pence' [affects Project/mini-ledger]
+  rationale: float rounding lost a penny on VAT splits and broke the Barclays reconciliation, so every amount is whole pence
+  aliases: money as integers, why not floats for prices, vat rounding
+- Pattern 'Export drops the last row' [affects Project/mini-ledger]
+  description: the csv export flushes before the final row is written; close the writer first
+  aliases: csv missing final line, export one row short, last ledger row absent

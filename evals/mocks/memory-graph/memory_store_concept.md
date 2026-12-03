@@ -1,0 +1,1 @@
+Stored concept {{input.label}}.
