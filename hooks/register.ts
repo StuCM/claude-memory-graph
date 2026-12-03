@@ -98,7 +98,10 @@ type RunConfig = {
 async function python($: any, event: string, payload: JsonObject, run: RunConfig): Promise<string> {
   const current = await read($, session)
   const global = ((await $.store.get('global')) ?? {}) as Session['ext']
-  const request = JSON.stringify({ event, payload, core: current.core, state: current.ext, global, ...run })
+  // Set by the plugin evals: no server URL, so hookrun neither contacts nor starts one.
+  const localOnly = Boolean(await $.env.get('EVAL_MEMORY_GRAPH_LOCAL'))
+  const remote = localOnly ? { ...run.remote, url: '' } : run.remote
+  const request = JSON.stringify({ event, payload, core: current.core, state: current.ext, global, ...run, remote })
   const root: string = $.plugin.root
   const venv = `${root}/.venv/bin/python`
   const viaUv = ['uv', 'run', '--quiet', '--project', root, 'python', '-m', 'claude_memory_graph.hookrun']
@@ -192,7 +195,7 @@ export const register: Register = (on, options) => {
     const primed = await python($, 'SessionStart', e as unknown as JsonObject, run)
     // The SessionStart call started this machine's server if it wasn't running;
     // the MCP connection may have tried before it answered, so connect now.
-    if (isLocal) {
+    if (isLocal && !(await $.env.get('EVAL_MEMORY_GRAPH_LOCAL'))) {
       try { await $.mcp.connect('memory-graph') } catch { /* /mcp reconnects by hand */ }
     }
     await recordInjection($, 'session start', primed)
