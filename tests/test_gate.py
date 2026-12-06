@@ -705,3 +705,10 @@ def test_only_graph_layer_decisions_are_graded():
 def test_a_clear_top_that_stayed_silent_is_not_called_a_threshold_miss():
     assert "lowering ABS_MIN" not in misses_mod._classify(218.55, 2.0)
     assert "silent despite a clear top" in misses_mod._classify(218.55, 2.0)
+
+
+def test_recall_ignores_slash_only_and_notice_prompts(graph):
+    question = "remind me about pyoxigraph vs rdflib quad store"
+    assert recall_on(question) is not None
+    assert recall_on("/pyoxigraph rdflib") is None
+    assert recall_on(f"<side-sessions-event>{question}</side-sessions-event>") is None

@@ -33,6 +33,19 @@ def user_text(prompt: str) -> str:
     return _REMINDER.sub(" ", prompt)
 
 
+_SLASH = re.compile(r"/[\w:-]+(\s.*)?", re.DOTALL)
+
+
+def is_slash_only(text: str) -> bool:
+    """A bare slash command: '/name' plus at most two non-numeric words. A path
+    ('/home/x.py') or a command carrying a real request does not match."""
+    m = _SLASH.fullmatch(text.strip())
+    if not m:
+        return False
+    args = (m.group(1) or "").split()
+    return len(args) <= 2 and not any(a.isdigit() for a in args)
+
+
 def terms_pos(text: str) -> list[tuple[int, str]]:
     """Meaningful words with their ORIGINAL positions: (index-in-full-token-
     stream, word). Positions let phrase matching tell 'memory graph' (adjacent)

@@ -177,3 +177,50 @@ def test_log_missing_file_reports_cleanly(capsys):
 def test_project_override(monkeypatch, tmp_path):
     monkeypatch.setenv("MEMORY_GRAPH_PROJECT", "quartz")
     assert project_of(str(tmp_path / "renamed-checkout")) == "quartz"
+
+
+# ------------------------------------------------------- real user turns
+
+def _prompt_core(tmp_path, prompt, origin=None):
+    """Advance a fresh core by one prompt whose transcript ends in an entry
+    of the given origin kind (None: no entry carries one)."""
+    transcript = tmp_path / "t.jsonl"
+    entry = {"type": "user", "message": {"role": "user", "content": prompt}}
+    if origin:
+        entry["origin"] = {"kind": origin}
+    transcript.write_text(json.dumps(entry) + "\n")
+    core = {}
+    advance_core(core, "UserPromptSubmit",
+                 {"cwd": "/w/q", "prompt": prompt, "transcript_path": str(transcript)})
+    return core
+
+
+@pytest.mark.parametrize("prompt, origin, significant", [
+    ("/ponytail:ponytail full", "human", 0),
+    ("/crew:crew-spec add evals for the plugin", "human", 1),
+    ("/home/stuart/x.py fails", "human", 1),
+    ("the crew worker restarted cleanly", "peer", 0),
+    ("<side-sessions-event>task 160 merged</side-sessions-event>", None, 0),
+    ("<task-notification>worker done</task-notification>", None, 0),
+    ("design the harness merge", None, 1),
+])
+def test_only_real_user_turns_are_significant(tmp_path, prompt, origin, significant):
+    core = _prompt_core(tmp_path, prompt, origin)
+    assert core["significant_prompt_count"] == significant
+    assert core["prompt_count"] == 1
+
+
+def test_status_notice_turn_does_not_block_stop(tmp_path, monkeypatch):
+    from claude_memory_graph.gate.nudge import ContextCounterExtension
+    from claude_memory_graph.hookcore import HookContext
+    monkeypatch.setenv("CLAUDE_CONTEXT_DIR", str(tmp_path / "context"))
+    (tmp_path / "context").mkdir()
+    core = {}
+    for prompt in ("design the dc03 harness merge", "fix the csv export path bug"):
+        advance_core(core, "UserPromptSubmit", {"cwd": "/w/q", "prompt": prompt})
+    assert core["significant_prompt_count"] == 2
+    notice = "<side-sessions-event>task 162 running</side-sessions-event>"
+    advance_core(core, "UserPromptSubmit", {"cwd": "/w/q", "prompt": notice})
+    assert core["significant_prompt_count"] == 2
+    ctx = HookContext(event="Stop", payload={}, core=core, state={})
+    assert ContextCounterExtension().on_stop(ctx) is None

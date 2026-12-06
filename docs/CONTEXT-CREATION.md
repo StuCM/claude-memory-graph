@@ -38,7 +38,8 @@ the in-session model does nearly for free — see the structured-entry format be
   Model/name` links, `concepts:`) — structure is transcription, not judgment, and it is
   nearly free at write time while re-deriving it at distill time costs a whole LLM pass
   (see [tasks/structured-context-entries](tasks/structured-context-entries.md)).
-- **What not to write:** routine actions, anything reconstructible from code/git, full snippets.
+- **What not to write:** routine actions, anything reconstructible from code/git, full snippets, and task
+  status (dispatched, merged, running, restarted) — git and the crew board hold it.
 - **Wrongness is allowed:** record the current belief; if it reverses later, record the
   reversal too. Distill keeps the final understanding; the churn is the log doing its job.
 - **Lifecycle:** max 5 active files; archive (never delete) after distillation; never archive
