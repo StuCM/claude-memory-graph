@@ -91,3 +91,20 @@ def test_hookrun_applies_the_settings_menu(graph, monkeypatch):
     monkeypatch.setattr(runtime, "_config", dict(runtime._DEFAULTS))
     off = hookrun.run({**request, "gate": {"ANSWER_QUESTIONS": False}})
     assert "Memory answers" not in off["output"]
+
+
+def test_a_bare_type_is_not_answered_but_constrained_ones_are(graph):
+    assert planner.answer(graph, "could we do all the fixes") is None
+    assert planner.answer(graph, "which decisions affect claude-memory-graph?") is not None
+    count = planner.answer(graph, "how many patterns?")
+    assert count is not None and count[2] >= 1
+    assert "Pattern" in planner.handle(graph, "list all patterns")    # memory_ask still lists
+
+
+def test_a_bare_type_prompt_is_logged_unfired(graph, monkeypatch):
+    logged = []
+    from claude_memory_graph.gate import recall
+    monkeypatch.setattr(recall, "append_jsonl", lambda f, rec: logged.append(rec))
+    assert "Memory answers" not in _inject("could we do all the fixes", "claude-memory-graph")
+    answers = [r for r in logged if r.get("kind") == "answer"]
+    assert answers and not any(r["fired"] for r in answers)

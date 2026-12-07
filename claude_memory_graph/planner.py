@@ -443,6 +443,8 @@ def answer(store: MemoryStore, question: str, max_rows: int = 8,
     plan = meaning.plan
     if any(isinstance(c, LinkTo) and c.relation is None for c in plan.where):
         return None                          # "linked to X somehow" is not an answer
+    if not (plan.where or plan.count or plan.recent or plan.group):
+        return None                          # a bare type ("all the fixes") constrains nothing
     rows = _run_rows(store, compile_sparql(plan, None), plan)
     if not rows:
         return None

@@ -75,6 +75,8 @@ answered once per session.
 | Rows per answer | `ANSWER_MAX_ROWS` | `8` | rows injected per answer (the rest: "+N more — memory_ask for all") |
 | Answer strictness | `ANSWER_COVERAGE` | `0.8` | how much of the question must ground |
 
+A bare type with no condition, count, recency or grouping ("all the fixes") never answers in the gate; `memory_ask` still lists it.
+
 The `/config` settings win over `gate.json`. The gate.json keys are for running the gate
 without the plugin.
 
