@@ -146,7 +146,7 @@ Writes are deliberately MCP-only: a running server holds the graph in memory and
 |---|---|
 | `recall-answers-from-graph` | a why question whose answer lives only in the graph is answered with the recorded rationale |
 | `pointer-names-the-gotcha` | a prompt describing a recorded symptom injects that gotcha, and no more than two nodes |
-| `pointer-silent-on-unrelated` | a vague prompt ("could we do all the fixes") injects nothing from the graph. **Known failing**: the answers planner (`gate/recall.py`) injects 8 generic Patterns (`kind: answer, rows: 9`), fix is task 163. Skipped by default, run with `evals/run.sh --all` |
+| `pointer-silent-on-unrelated` | a vague prompt ("could we do all the fixes") injects nothing from the graph (prompt layers only; the session prime is not checked) |
 | `researcher-names-from-graph` | memory-researcher cites the seeded decision and names no node that does not exist |
 
 ```bash
